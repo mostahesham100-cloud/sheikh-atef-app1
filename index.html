@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>فريق الشيخ عاطف للعلوم الشرعية - نظام متابعة الطلاب</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      body { background-color: #ffffff; }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="text-slate-800 pb-12">
+
+  <!-- إشعار علوي مدمج -->
+  <div id="toastBanner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%] px-4 py-3 rounded-xl shadow-lg text-sm font-bold text-white transition-all"></div>
+
+  <!-- الشريط العلوي -->
+  <header class="bg-slate-900 text-white shadow-lg no-print sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg md:text-2xl font-extrabold text-amber-400">
+          فريق الشيخ عاطف للعلوم الشرعية
+        </h1>
+        <p class="text-xs text-slate-300">
+          نظام متابعة الحضور والواجبات والامتحانات وتقارير واتساب
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openScannerModal()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs md:text-sm font-bold px-3.5 py-2 rounded-xl transition shadow">
+          📷 ماسح الحضور بالكاميرا
+        </button>
+
+        <button onclick="syncFromGoogleSheets()" id="syncBtn" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs md:text-sm font-bold px-3.5 py-2 rounded-xl transition shadow">
+          🔄 مزامنة من جوجل شيت
+        </button>
+
+        <button onclick="openSettingsModal()" class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-white text-xs md:text-sm font-bold px-3.5 py-2 rounded-xl transition">
+          ⚙️ إعدادات الربط و QR التسجيل
+        </button>
+
+        <button onclick="exportCSV()" class="bg-slate-800 border border-slate-600 hover:bg-slate-700 text-white text-xs md:text-sm font-bold px-3 py-2 rounded-xl transition">
+          📥 تصدير CSV
+        </button>
+
+        <button onclick="confirmNewWeek()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs md:text-sm font-bold px-3 py-2 rounded-xl transition">
+          🗓️ أسبوع جديد
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- شريط تأكيد أسبوع جديد -->
+  <div id="newWeekConfirmBar" class="hidden bg-amber-50 border-b border-amber-300 px-4 py-3 no-print">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <span class="text-sm font-bold text-amber-900">
+        هل تريد تصفير حالات الحضور والواجبات والدرجات لبدء أسبوع جديد مع الاحتفاظ بجميع الطلاب وأكوادهم؟
+      </span>
+      <div class="flex gap-2">
+        <button onclick="executeNewWeek()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-1.5 rounded-lg">نعم، ابدأ أسبوع جديد</button>
+        <button onclick="cancelNewWeek()" class="bg-white border text-slate-700 text-xs font-bold px-3 py-1.5 rounded-lg">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- بطاقات الإحصائيات -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 no-print">
+      <div class="bg-white rounded-2xl shadow-sm p-4 border-r-4 border-slate-800">
+        <div class="text-xs text-slate-500 font-bold">إجمالي الطلاب</div>
+        <div id="statTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm p-4 border-r-4 border-emerald-600">
+        <div class="text-xs text-slate-500 font-bold">حاضرون هذا الأسبوع</div>
+        <div id="statPresent" class="text-2xl font-extrabold text-emerald-700 mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm p-4 border-r-4 border-rose-600">
+        <div class="text-xs text-slate-500 font-bold">غائبون / لم يُسجل</div>
+        <div id="statAbsent" class="text-2xl font-extrabold text-rose-700 mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm p-4 border-r-4 border-amber-500">
+        <div class="text-xs text-slate-500 font-bold">تم إرسال واتساب</div>
+        <div id="statSent" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+      </div>
+    </div>
+
+    <!-- إضافة طالب يدوياً -->
+    <section class="bg-white rounded-2xl shadow-sm p-4 md:p-5 no-print">
+      <h2 class="text-sm md:text-base font-extrabold text-slate-800 mb-3">➕ إضافة طالب يدوياً (مع توليد كود و QR خاص)</h2>
+      <form onsubmit="addStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+        <input type="text" id="studentName" required placeholder="اسم الطالب بالكامل" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <select id="studentGrade" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white">
+          <option value="أولى ثانوي">أولى ثانوي (كود 100+)</option>
+          <option value="تانية ثانوي">تانية ثانوي (كود 200+)</option>
+          <option value="تالتة ثانوي">تالتة ثانوي (كود 300+)</option>
+        </select>
+        <input type="text" id="studentGroup" placeholder="المجموعة (مثال: السبت 4م)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <input type="tel" id="studentPhone" placeholder="رقم هاتف الطالب" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <input type="tel" id="parentPhone" required placeholder="رقم واتساب ولي الأمر" class="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-xl px-4 py-2 transition">
+          إضافة الطالب
+        </button>
+      </form>
+    </section>
+
+    <!-- فلاتر البحث والصفوف -->
+    <section class="bg-white rounded-2xl shadow-sm p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+      <div class="flex flex-wrap gap-2" id="gradeTabs">
+        <button onclick="setFilterGrade('الكل')" data-grade="الكل" class="grade-btn px-3.5 py-1.5 rounded-xl text-xs md:text-sm font-bold bg-slate-900 text-white ring-2 ring-offset-1 ring-slate-900">الكل</button>
+        <button onclick="setFilterGrade('أولى ثانوي')" data-grade="أولى ثانوي" class="grade-btn px-3.5 py-1.5 rounded-xl text-xs md:text-sm font-bold bg-emerald-100 text-emerald-900 hover:bg-emerald-200">أولى ثانوي</button>
+        <button onclick="setFilterGrade('تانية ثانوي')" data-grade="تانية ثانوي" class="grade-btn px-3.5 py-1.5 rounded-xl text-xs md:text-sm font-bold bg-blue-100 text-blue-900 hover:bg-blue-200">تانية ثانوي</button>
+        <button onclick="setFilterGrade('تالتة ثانوي')" data-grade="تالتة ثانوي" class="grade-btn px-3.5 py-1.5 rounded-xl text-xs md:text-sm font-bold bg-amber-100 text-amber-900 hover:bg-amber-200">تالتة ثانوي</button>
+      </div>
+
+      <input type="text" id="searchInput" oninput="renderTable()" placeholder="🔍 ابحث بالاسم أو الكود أو الرقم أو المجموعة..." class="border border-slate-300 rounded-xl px-3.5 py-2 text-sm w-full md:w-80 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+    </section>
+
+    <!-- جدول الطلاب -->
+    <section class="bg-white rounded-2xl shadow-sm overflow-hidden no-print">
+      <div class="overflow-x-auto">
+        <table class="w-full text-right border-collapse min-w-[850px]">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 text-xs border-b">
+              <th class="p-3.5">الكود</th>
+              <th class="p-3.5">بيانات الطالب والأرقام</th>
+              <th class="p-3.5">الحضور وميعاد الدخول</th>
+              <th class="p-3.5">حالة الواجب</th>
+              <th class="p-3.5">درجة الامتحان</th>
+              <th class="p-3.5">كارت QR</th>
+              <th class="p-3.5">تقرير واتساب</th>
+              <th class="p-3.5">حذف</th>
+            </tr>
+          </thead>
+          <tbody id="studentsTableBody" class="divide-y text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- نافذة إعدادات الربط و QR استمارة التسجيل -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 class="font-extrabold text-base md:text-lg text-slate-900">⚙️ إعدادات الربط السحابي و QR التسجيل</h3>
+        <button onclick="closeSettingsModal()" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div class="space-y-3 no-print">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">1. رابط استمارة Google Form (لتسجيل الطلاب الجدد):</label>
+          <input type="url" id="googleFormUrlInput" placeholder="https://docs.google.com/forms/d/e/..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" dir="ltr" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">2. رابط Web App URL من Google Apps Script (للمزامنة التلقائية):</label>
+          <input type="url" id="appsScriptUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" dir="ltr" />
+        </div>
+
+        <button onclick="saveSettings()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-2.5 rounded-xl transition">
+          💾 حفظ الإعدادات وتوليد QR الاستمارة
+        </button>
+      </div>
+
+      <div class="flex flex-col items-center justify-center bg-slate-50 border rounded-xl p-4">
+        <div class="print-only text-center mb-3">
+          <p class="font-extrabold text-lg text-slate-900">فريق الشيخ عاطف للعلوم الشرعية</p>
+          <p class="text-sm text-slate-700">امسح الكود لتسجيل بيانات الطالب ورقم ولي الأمر</p>
+        </div>
+        <div id="formQrContainer"></div>
+        <p id="activeFormLinkHint" class="text-xs text-slate-500 mt-2 break-all text-center"></p>
+      </div>
+
+      <div class="flex gap-2 no-print">
+        <button onclick="window.print()" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs md:text-sm py-2.5 rounded-xl transition">
+          🖨️ طباعة QR الاستمارة للسنتر
+        </button>
+        <button onclick="closeSettingsModal()" class="px-4 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs md:text-sm py-2.5 rounded-xl transition">
+          إغلاق
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة كارت QR الخاص بكل طالب -->
+  <div id="studentQrModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl text-center">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-extrabold text-base text-slate-900">بطاقة حضور الطالب</h3>
+        <button onclick="closeStudentQrModal()" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div id="studentCardBox" class="bg-slate-50 border-2 border-slate-800 rounded-2xl p-4 flex flex-col items-center space-y-2">
+        <p class="text-xs font-extrabold text-amber-700">فريق الشيخ عاطف للعلوم الشرعية</p>
+        <p id="cardStudentName" class="text-base font-extrabold text-slate-900"></p>
+        <p id="cardStudentMeta" class="text-xs font-bold text-slate-600"></p>
+        <div id="studentQrContainer" class="bg-white p-2.5 rounded-xl border"></div>
+        <p id="cardStudentCode" class="text-lg font-black tracking-widest text-slate-900"></p>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="downloadStudentQrImage()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs md:text-sm py-2.5 rounded-xl transition">
+          📥 تحميل الكارت كصورة
+        </button>
+        <button onclick="closeStudentQrModal()" class="px-4 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs md:text-sm py-2.5 rounded-xl transition">
+          إغلاق
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة ماسح الحضور بالكاميرا -->
+  <div id="scannerModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-extrabold text-base text-slate-900">📷 ماسح الحضور بالكاميرا</h3>
+        <button onclick="closeScannerModal()" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-600">وجّه كاميرا الهاتف أو اللابتوب نحو كارت QR الخاص بالطالب لتسجيل حضوره ووقت دخوله فوراً.</p>
+
+      <div id="qrReader" class="w-full rounded-xl overflow-hidden border bg-black min-h-[240px]"></div>
+
+      <div id="scanResultBox" class="hidden bg-emerald-50 border border-emerald-300 rounded-xl p-3 text-center">
+        <p id="scanResultText" class="text-sm font-extrabold text-emerald-900"></p>
+      </div>
+
+      <div class="flex gap-2">
+        <input type="text" id="manualCodeScanInput" placeholder="أو اكتب كود الطالب يدوياً (مثال: 101)" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        <button onclick="markAttendanceByCode(document.getElementById('manualCodeScanInput').value)" class="bg-slate-900 text-white font-bold text-xs px-4 py-2 rounded-xl">
+          تسجيل
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'sheikh_atef_students_v3';
+    const FORM_URL_KEY = 'sheikh_atef_form_url_v3';
+    const SCRIPT_URL_KEY = 'sheikh_atef_script_url_v3';
+
+    let students = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
+      {
+        id: 1,
+        code: '101',
+        name: 'أحمد محمود حسن',
+        grade: 'أولى ثانوي',
+        group: 'السبت 4م',
+        studentPhone: '01000001111',
+        parentPhone: '01012345678',
+        attendance: 'حاضر',
+        arrivalTime: '04:08 م',
+        homework: 'مكتمل',
+        examScore: '19 / 20',
+        sent: false
+      },
+      {
+        id: 2,
+        code: '201',
+        name: 'مريم السيد إبراهيم',
+        grade: 'تانية ثانوي',
+        group: 'الأحد 5م',
+        studentPhone: '01100002222',
+        parentPhone: '01098765432',
+        attendance: 'حاضر',
+        arrivalTime: '05:02 م',
+        homework: 'نصه اتعمل',
+        examScore: '17 / 20',
+        sent: false
+      },
+      {
+        id: 3,
+        code: '301',
+        name: 'عمر طارق عبد الله',
+        grade: 'تالتة ثانوي',
+        group: 'الاثنين 6م',
+        studentPhone: '01200003333',
+        parentPhone: '01122334455',
+        attendance: 'غائب',
+        arrivalTime: '-',
+        homework: 'لم يُعمل',
+        examScore: '15 / 20',
+        sent: false
+      }
+    ];
+
+    let filterGrade = 'الكل';
+    let pendingDeleteId = null;
+    let html5QrScanner = null;
+    let lastScannedCode = '';
+    let lastScannedTime = 0;
+    let currentCardStudent = null;
+
+    function showToast(msg, type = 'success') {
+      const banner = document.getElementById('toastBanner');
+      banner.textContent = msg;
+      banner.className = 'fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] px-4 py-3 rounded-xl shadow-lg text-sm font-bold text-white text-center transition-all ' +
+        (type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-blue-600' : 'bg-emerald-600');
+      banner.classList.remove('hidden');
+      clearTimeout(banner._timer);
+      banner._timer = setTimeout(() => banner.classList.add('hidden'), 3500);
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+      updateStats();
+    }
+
+    function generateCodeForGrade(grade) {
+      let base = 100;
+      if (grade === 'تانية ثانوي') base = 200;
+      if (grade === 'تالتة ثانوي') base = 300;
+
+      const existingCodes = students
+        .filter(s => s.grade === grade)
+        .map(s => parseInt(s.code, 10))
+        .filter(n => !isNaN(n));
+
+      let nextCode = base + 1;
+      while (existingCodes.includes(nextCode)) {
+        nextCode++;
+      }
+      return String(nextCode);
+    }
+
+    function getCurrentFormattedTime() {
+      const now = new Date();
+      return now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function normalizeGrade(raw) {
+      const text = String(raw || '').trim();
+      if (text.includes('تانية') || text.includes('ثانية') || text.includes('2')) return 'تانية ثانوي';
+      if (text.includes('تالتة') || text.includes('ثالثة') || text.includes('3')) return 'تالتة ثانوي';
+      return 'أولى ثانوي';
+    }
+
+    function addStudent(e) {
+      e.preventDefault();
+      const name = document.getElementById('studentName').value.trim();
+      const grade = document.getElementById('studentGrade').value;
+      const group = document.getElementById('studentGroup').value.trim() || 'عامة';
+      const studentPhone = document.getElementById('studentPhone').value.trim();
+      const parentPhone = document.getElementById('parentPhone').value.trim();
+
+      if (!name || !parentPhone) return;
+
+      const code = generateCodeForGrade(grade);
+      students.push({
+        id: Date.now() + Math.random(),
+        code,
+        name,
+        grade,
+        group,
+        studentPhone,
+        parentPhone,
+        attendance: 'لم يُسجل',
+        arrivalTime: '-',
+        homework: 'مكتمل',
+        examScore: '',
+        sent: false
+      });
+
+      saveData();
+      renderTable();
+      showToast(`تم إضافة الطالب ${name} بكود ${code}`);
+
+      document.getElementById('studentName').value = '';
+      document.getElementById('studentGroup').value = '';
+      document.getElementById('studentPhone').value = '';
+      document.getElementById('parentPhone').value = '';
+    }
+
+    function updateAttendance(id, status) {
+      students = students.map(s => {
+        if (s.id === id) {
+          return {
+            ...s,
+            attendance: status,
+            arrivalTime: status === 'حاضر' ? (s.arrivalTime && s.arrivalTime !== '-' ? s.arrivalTime : getCurrentFormattedTime()) : '-',
+            sent: false
+          };
+        }
+        return s;
+      });
+      saveData();
+      renderTable();
+    }
+
+    function updateArrivalTime(id, val) {
+      students = students.map(s => s.id === id ? { ...s, arrivalTime: val, sent: false } : s);
+      saveData();
+    }
+
+    function updateHomework(id, val) {
+      students = students.map(s => s.id === id ? { ...s, homework: val, sent: false } : s);
+      saveData();
+    }
+
+    function updateExamScore(id, val) {
+      students = students.map(s => s.id === id ? { ...s, examScore: val, sent: false } : s);
+      saveData();
+    }
+
+    function requestDeleteStudent(id) {
+      pendingDeleteId = id;
+      renderTable();
+    }
+
+    function cancelDeleteStudent() {
+      pendingDeleteId = null;
+      renderTable();
+    }
+
+    function confirmDeleteStudent(id) {
+      students = students.filter(s => s.id !== id);
+      pendingDeleteId = null;
+      saveData();
+      renderTable();
+      showToast('تم حذف الطالب من السجل', 'info');
+    }
+
+    function confirmNewWeek() {
+      document.getElementById('newWeekConfirmBar').classList.remove('hidden');
+    }
+
+    function cancelNewWeek() {
+      document.getElementById('newWeekConfirmBar').classList.add('hidden');
+    }
+
+    function executeNewWeek() {
+      students = students.map(s => ({
+        ...s,
+        attendance: 'لم يُسجل',
+        arrivalTime: '-',
+        homework: 'مكتمل',
+        examScore: '',
+        sent: false
+      }));
+      saveData();
+      renderTable();
+      cancelNewWeek();
+      showToast('تم تصفير بيانات الأسبوع بنجاح لبدء أسبوع جديد');
+    }
+
+    function normalizeEgyptPhone(phone) {
+      let cleaned = String(phone || '').replace(/\D/g, '');
+      if (cleaned.startsWith('0020')) cleaned = cleaned.slice(4);
+      else if (cleaned.startsWith('20')) cleaned = cleaned.slice(2);
+      if (cleaned.startsWith('0')) cleaned = cleaned.slice(1);
+      return '20' + cleaned;
+    }
+
+    function buildWhatsappMessage(student) {
+      const arrivalLine = student.attendance === 'حاضر'
+        ? `• الحضور: حاضر (معاد الحضور: ${student.arrivalTime || 'تم التسجيل'})`
+        : `• الحضور: ${student.attendance}`;
+
+      const examLine = student.examScore
+        ? `• درجة الامتحان: ${student.examScore}`
+        : `• درجة الامتحان: لم تُرصد بعد`;
+
+      return [
+        'مع حضرتك فريق الشيخ عاطف للعلوم الشرعية',
+        `ولي أمر الطالب/ة: ${student.name} (كود: ${student.code})`,
+        `الصف الدراسي: ${student.grade}${student.group ? ' - ' + student.group : ''}`,
+        'تقرير متابعة الأسبوع:',
+        arrivalLine,
+        `• الواجب: ${student.homework}`,
+        examLine
+      ].join('\n');
+    }
+
+    function sendWhatsapp(id) {
+      const student = students.find(s => s.id === id);
+      if (!student) return;
+
+      const phone = normalizeEgyptPhone(student.parentPhone);
+      const message = buildWhatsappMessage(student);
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+
+      window.open(url, '_blank');
+
+      students = students.map(s => s.id === id ? { ...s, sent: true } : s);
+      saveData();
+      renderTable();
+    }
+
+    function setFilterGrade(grade) {
+      filterGrade = grade;
+      document.querySelectorAll('.grade-btn').forEach(btn => {
+        btn.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-900');
+        if (btn.dataset.grade === grade) {
+          btn.classList.add('ring-2', 'ring-offset-1', 'ring-slate-900');
+        }
+      });
+      renderTable();
+    }
+
+    function getGradeBadge(grade) {
+      if (grade === 'أولى ثانوي') return '<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-900">أولى ثانوي</span>';
+      if (grade === 'تانية ثانوي') return '<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-900">تانية ثانوي</span>';
+      return '<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-900">تالتة ثانوي</span>';
+    }
+
+    function renderTable() {
+      const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const tbody = document.getElementById('studentsTableBody');
+
+      const filtered = students.filter(s => {
+        const matchesGrade = filterGrade === 'الكل' || s.grade === filterGrade;
+        const matchesQuery = !query ||
+          s.name.toLowerCase().includes(query) ||
+          String(s.code).toLowerCase().includes(query) ||
+          (s.group || '').toLowerCase().includes(query) ||
+          (s.studentPhone || '').includes(query) ||
+          (s.parentPhone || '').includes(query);
+        return matchesGrade && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-500">لا يوجد طلاب مطابقون للبحث الحالي.</td></tr>`;
+        updateStats();
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="p-3.5 font-extrabold text-slate-900 text-base">${s.code}</td>
+          <td class="p-3.5">
+            <div class="font-bold text-slate-900">${s.name}</div>
+            <div class="flex items-center gap-2 mt-1">
+              ${getGradeBadge(s.grade)}
+              <span class="text-xs text-slate-500 font-semibold">${s.group || ''}</span>
+            </div>
+            <div class="text-xs text-slate-500 mt-1 space-y-0.5">
+              ${s.studentPhone ? `<div>📱 الطالب: <span dir="ltr">${s.studentPhone}</span></div>` : ''}
+              <div>👨‍👩‍👦 ولي الأمر: <span dir="ltr" class="font-semibold text-slate-700">${s.parentPhone}</span></div>
+            </div>
+          </td>
+          <td class="p-3.5 space-y-1.5">
+            <div class="flex gap-1">
+              <button onclick="updateAttendance(${s.id}, 'حاضر')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${s.attendance === 'حاضر' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}">حاضر</button>
+              <button onclick="updateAttendance(${s.id}, 'غائب')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${s.attendance === 'غائب' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 hover:bg-rose-100'}">غائب</button>
+            </div>
+            <input type="text" value="${s.arrivalTime || ''}" onchange="updateArrivalTime(${s.id}, this.value)" placeholder="ميعاد الحضور" class="border border-slate-300 rounded-lg px-2 py-1 text-xs w-28" />
+          </td>
+          <td class="p-3.5">
+            <select onchange="updateHomework(${s.id}, this.value)" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold bg-white">
+              <option value="مكتمل" ${s.homework === 'مكتمل' ? 'selected' : ''}>مكتمل</option>
+              <option value="نصه اتعمل" ${s.homework === 'نصه اتعمل' ? 'selected' : ''}>نصه اتعمل</option>
+              <option value="لم يُعمل" ${s.homework === 'لم يُعمل' ? 'selected' : ''}>لم يُعمل</option>
+            </select>
+          </td>
+          <td class="p-3.5">
+            <input type="text" value="${s.examScore || ''}" onchange="updateExamScore(${s.id}, this.value)" placeholder="مثال: 18/20" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs w-24" />
+          </td>
+          <td class="p-3.5">
+            <button onclick="openStudentQrModal(${s.id})" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200">
+              QR الطالب
+            </button>
+          </td>
+          <td class="p-3.5">
+            <button onclick="sendWhatsapp(${s.id})" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${s.sent ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-green-600 hover:bg-green-700 text-white'}">
+              ${s.sent ? 'تم الإرسال ✓' : 'إرسال واتساب'}
+            </button>
+          </td>
+          <td class="p-3.5">
+            ${pendingDeleteId === s.id
+              ? `<div class="flex gap-1"><button onclick="confirmDeleteStudent(${s.id})" class="bg-rose-600 text-white px-2 py-1 rounded text-xs font-bold">تأكيد</button><button onclick="cancelDeleteStudent()" class="bg-slate-200 text-slate-700 px-2 py-1 rounded text-xs font-bold">إلغاء</button></div>`
+              : `<button onclick="requestDeleteStudent(${s.id})" class="text-rose-600 hover:text-rose-800 font-bold text-xs">حذف</button>`
+            }
+          </td>
+        </tr>
+      `).join('');
+
+      updateStats();
+    }
+
+    function updateStats() {
+      document.getElementById('statTotal').textContent = students.length;
+      const presentCount = students.filter(s => s.attendance === 'حاضر').length;
+      document.getElementById('statPresent').textContent = presentCount;
+      document.getElementById('statAbsent').textContent = students.length - presentCount;
+      document.getElementById('statSent').textContent = students.filter(s => s.sent).length;
+    }
+
+    async function syncFromGoogleSheets() {
+      const scriptUrl = localStorage.getItem(SCRIPT_URL_KEY) || '';
+      if (!scriptUrl) {
+        showToast('يرجى وضع رابط Apps Script في إعدادات الربط أولاً', 'error');
+        openSettingsModal();
+        return;
+      }
+
+      const btn = document.getElementById('syncBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ جاري المزامنة...';
+
+      try {
+        const response = await fetch(scriptUrl);
+        const data = await response.json();
+
+        if (!data || !Array.isArray(data.students)) {
+          throw new Error('صيغة البيانات غير صحيحة');
+        }
+
+        let addedCount = 0;
+        data.students.forEach(item => {
+          const name = String(item.name || '').trim();
+          const parentPhone = String(item.parentPhone || '').trim();
+          if (!name || !parentPhone) return;
+
+          const exists = students.some(s =>
+            s.name === name && normalizeEgyptPhone(s.parentPhone) === normalizeEgyptPhone(parentPhone)
+          );
+
+          if (!exists) {
+            const grade = normalizeGrade(item.grade);
+            students.push({
+              id: Date.now() + Math.random(),
+              code: generateCodeForGrade(grade),
+              name,
+              grade,
+              group: String(item.group || 'عامة').trim(),
+              studentPhone: String(item.studentPhone || '').trim(),
+              parentPhone,
+              attendance: 'لم يُسجل',
+              arrivalTime: '-',
+              homework: 'مكتمل',
+              examScore: '',
+              sent: false
+            });
+            addedCount++;
+          }
+        });
+
+        saveData();
+        renderTable();
+        if (addedCount > 0) {
+          showToast(`تمت المزامنة! أُضيف ${addedCount} طالب جديد بأكوادهم`);
+        } else {
+          showToast('البيانات محدثة بالفعل، لا يوجد طلاب جدد', 'info');
+        }
+      } catch (err) {
+        showToast('تعذر الاتصال بجوجل شيت. تأكد من نشر Apps Script بصلاحية Anyone', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔄 مزامنة من جوجل شيت';
+      }
+    }
+
+    function openSettingsModal() {
+      const savedFormUrl = localStorage.getItem(FORM_URL_KEY) || '';
+      const savedScriptUrl = localStorage.getItem(SCRIPT_URL_KEY) || '';
+      document.getElementById('googleFormUrlInput').value = savedFormUrl;
+      document.getElementById('appsScriptUrlInput').value = savedScriptUrl;
+      renderFormQR(savedFormUrl);
+
+      const modal = document.getElementById('settingsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveSettings() {
+      const formUrl = document.getElementById('googleFormUrlInput').value.trim();
+      const scriptUrl = document.getElementById('appsScriptUrlInput').value.trim();
+      localStorage.setItem(FORM_URL_KEY, formUrl);
+      localStorage.setItem(SCRIPT_URL_KEY, scriptUrl);
+      renderFormQR(formUrl);
+      showToast('تم حفظ روابط الربط بنجاح');
+    }
+
+    function renderFormQR(url) {
+      const container = document.getElementById('formQrContainer');
+      const hint = document.getElementById('activeFormLinkHint');
+      container.innerHTML = '';
+
+      if (!url) {
+        hint.textContent = 'لم يتم إدخال رابط استمارة Google Form بعد.';
+        return;
+      }
+
+      new QRCode(container, {
+        text: url,
+        width: 180,
+        height: 180
+      });
+      hint.textContent = url;
+    }
+
+    function openStudentQrModal(id) {
+      const student = students.find(s => s.id === id);
+      if (!student) return;
+      currentCardStudent = student;
+
+      document.getElementById('cardStudentName').textContent = student.name;
+      document.getElementById('cardStudentMeta').textContent = `${student.grade} - ${student.group || 'عامة'}`;
+      document.getElementById('cardStudentCode').textContent = `CODE: ${student.code}`;
+
+      const container = document.getElementById('studentQrContainer');
+      container.innerHTML = '';
+      new QRCode(container, {
+        text: String(student.code),
+        width: 170,
+        height: 170
+      });
+
+      const modal = document.getElementById('studentQrModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeStudentQrModal() {
+      const modal = document.getElementById('studentQrModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function downloadStudentQrImage() {
+      if (!currentCardStudent) return;
+      const qrCanvas = document.querySelector('#studentQrContainer canvas');
+      if (!qrCanvas) {
+        showToast('تعذر تجهيز الصورة حالياً', 'error');
+        return;
+      }
+
+      const cardCanvas = document.createElement('canvas');
+      cardCanvas.width = 420;
+      cardCanvas.height = 500;
+      const ctx = cardCanvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cardCanvas.width, cardCanvas.height);
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(12, 12, cardCanvas.width - 24, cardCanvas.height - 24);
+
+      ctx.fillStyle = '#b45309';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('فريق الشيخ عاطف للعلوم الشرعية', cardCanvas.width / 2, 55);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(currentCardStudent.name, cardCanvas.width / 2, 95);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(`${currentCardStudent.grade} - ${currentCardStudent.group || ''}`, cardCanvas.width / 2, 125);
+
+      ctx.drawImage(qrCanvas, (cardCanvas.width - 240) / 2, 150, 240, 240);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 28px monospace';
+      ctx.fillText(`CODE: ${currentCardStudent.code}`, cardCanvas.width / 2, 440);
+
+      const link = document.createElement('a');
+      link.download = `QR_${currentCardStudent.code}_${currentCardStudent.name}.png`;
+      link.href = cardCanvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function openScannerModal() {
+      const modal = document.getElementById('scannerModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('scanResultBox').classList.add('hidden');
+
+      if (!html5QrScanner) {
+        html5QrScanner = new Html5Qrcode('qrReader');
+      }
+
+      html5QrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          const now = Date.now();
+          if (decodedText === lastScannedCode && now - lastScannedTime < 3000) return;
+          lastScannedCode = decodedText;
+          lastScannedTime = now;
+          markAttendanceByCode(decodedText);
+        },
+        () => {}
+      ).catch(() => {
+        showToast('تعذر فتح الكاميرا تلقائياً، يمكنك إدخال الكود يدوياً بالأسفل', 'info');
+      });
+    }
+
+    function closeScannerModal() {
+      if (html5QrScanner && html5QrScanner.isScanning) {
+        html5QrScanner.stop().catch(() => {});
+      }
+      const modal = document.getElementById('scannerModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function markAttendanceByCode(rawCode) {
+      const code = String(rawCode || '').trim();
+      if (!code) return;
+
+      const idx = students.findIndex(s => String(s.code).trim() === code);
+      if (idx === -1) {
+        showToast(`لم يتم العثور على طالب بالكود: ${code}`, 'error');
+        return;
+      }
+
+      const timeNow = getCurrentFormattedTime();
+      students[idx].attendance = 'حاضر';
+      students[idx].arrivalTime = timeNow;
+      students[idx].sent = false;
+
+      saveData();
+      renderTable();
+
+      const resBox = document.getElementById('scanResultBox');
+      const resText = document.getElementById('scanResultText');
+      resText.textContent = `✓ تم تسجيل حضور: ${students[idx].name} (${students[idx].code}) - الساعة ${timeNow}`;
+      resBox.classList.remove('hidden');
+      document.getElementById('manualCodeScanInput').value = '';
+      showToast(`حاضر: ${students[idx].name} (${timeNow})`);
+    }
+
+    function exportCSV() {
+      const headers = ['الكود', 'اسم الطالب', 'الصف الدراسي', 'المجموعة', 'رقم الطالب', 'رقم ولي الأمر', 'الحضور', 'ميعاد الحضور', 'الواجب', 'درجة الامتحان'];
+      const rows = students.map(s => [
+        s.code, s.name, s.grade, s.group, s.studentPhone || '', s.parentPhone, s.attendance, s.arrivalTime, s.homework, s.examScore
+      ].map(val => `"${String(val || '').replace(/"/g, '""')}"`).join(','));
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'sheikh_atef_students_backup.csv';
+      link.click();
+    }
+
+    renderTable();
+  </script>
+</body>
+</html>
